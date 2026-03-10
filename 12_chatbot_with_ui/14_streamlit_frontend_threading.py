@@ -27,20 +27,39 @@ def load_conversation(thread_id):
 
 
 # **************************************** Session Setup ******************************
+'''This section initializes Streamlit's session state — a dictionary that persists data across page reruns (when the script re-executes due to user interactions).'''
+
+'''Checks if message_history key exists in session state
+If not, creates it as an empty list
+This list stores all messages in the current conversation (both user and assistant messages)
+Started fresh each time a new chat is created
+'''
 if 'message_history' not in st.session_state:
     st.session_state['message_history'] = []
 
+'''Creates a unique ID for the current conversation thread
+Generated once per session and persists across messages
+Used to retrieve/save conversation state in the backend
+'''
 if 'thread_id' not in st.session_state:
     st.session_state['thread_id'] = generate_thread_id()
 
+'''Stores a list of all conversation thread IDs
+Used to populate the sidebar's "My Conversations" section
+Allows users to switch between previous conversations
+'''
 if 'chat_threads' not in st.session_state:
     st.session_state['chat_threads'] = []
 
+'''Registers the current thread ID in the chat_threads list (if not already there)
+Ensures the current conversation appears in the sidebar conversation history
+'''
 add_thread(st.session_state['thread_id'])
 
 
 # **************************************** Sidebar UI *********************************
 
+'''This section creates clickable conversation buttons in the sidebar and loads previous conversations when clicked.'''
 st.sidebar.title('LangGraph Chatbot')
 
 if st.sidebar.button('New Chat'):
@@ -48,11 +67,32 @@ if st.sidebar.button('New Chat'):
 
 st.sidebar.header('My Conversations')
 
+'''st.session_state['chat_threads'] = list of all conversation IDs
+[::-1] = reverses the list (shows most recent conversations first)
+Iterates through each thread ID
+'''
 for thread_id in st.session_state['chat_threads'][::-1]:
+    '''
+    Create sidebar button for each conversation
+    Creates a clickable button in the sidebar labeled with the thread ID (converted to string)
+    When clicked, executes the code inside this block
+    '''
     if st.sidebar.button(str(thread_id)):
+        '''
+        Sets the current thread to the clicked conversation
+        Calls load_conversation() which queries the backend to retrieve all messages for that thread
+        '''
         st.session_state['thread_id'] = thread_id
         messages = load_conversation(thread_id)
 
+        '''
+        Convert messages to display format
+        Creates an empty list to store formatted messages
+        Loops through each message from the backend
+        Checks message type: HumanMessage = user, anything else = assistant
+        Converts each message to a dictionary with role and content
+        Builds a list of dictionaries that Streamlit can display
+        '''
         temp_messages = []
 
         for msg in messages:
@@ -61,7 +101,11 @@ for thread_id in st.session_state['chat_threads'][::-1]:
             else:
                 role='assistant'
             temp_messages.append({'role': role, 'content': msg.content})
-
+        
+        '''you built temp_messages — a list of clean message dictionaries with {'role': 'user/assistant', 'content': '...'}
+        This line stores that list into session state
+        Later in the code, the chat display reads from st.session_state['message_history'] to show all messages
+        we update the session_state beacuse we are refering to the messages of the thread_id we clicked and thode messages should get displayed on screen as we use st.session_state['message_history'] to display the messages history of current thread we have choosen'''
         st.session_state['message_history'] = temp_messages
 
 
