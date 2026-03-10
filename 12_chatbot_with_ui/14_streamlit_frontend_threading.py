@@ -3,6 +3,13 @@ from langgraph_backend import chatbot
 from langchain_core.messages import HumanMessage, AIMessage
 import uuid
 
+'''
+order of flow of the code:
+1. Session setup: Initialize session state variables to store message history, thread ID, and chat threads.
+2. Sidebar UI: Create a sidebar with buttons for starting a new chat and listing previous conversations
+3. Main UI: Display the conversation history and handle user input to send messages to the chatbot and display responses.
+'''
+
 # **************************************** utility functions *************************
 
 def generate_thread_id():
@@ -26,7 +33,8 @@ def load_conversation(thread_id):
     return state.values.get('messages', [])
 
 
-# **************************************** Session Setup ******************************
+# **************************************** Session Setup (STARTING POINT)******************************
+
 '''This section initializes Streamlit's session state — a dictionary that persists data across page reruns (when the script re-executes due to user interactions).'''
 
 '''Checks if message_history key exists in session state
@@ -111,23 +119,39 @@ for thread_id in st.session_state['chat_threads'][::-1]:
 
 # **************************************** Main UI ************************************
 
+''' printing the previous conversation under the current thread_id if there was no conversion before for the current thread_id and the thread_id is freshly created then no conversation is displayed'''
 # loading the conversation history
 for message in st.session_state['message_history']:
     with st.chat_message(message['role']):
         st.text(message['content'])
 
+'''
+This section handles user input processing and real-time chatbot responses using streaming.
+'''
 user_input = st.chat_input('Type here')
 
+'''Executes when user types something in st.chat_input('Type here')
+user_input contains the text they entered'''
 if user_input:
 
     # first add the message to message_history
+    '''Adds the user message to session state (for persistence)
+        Immediately displays it in the chat as a user message bubble'''
     st.session_state['message_history'].append({'role': 'user', 'content': user_input})
     with st.chat_message('user'):
         st.text(user_input)
 
+    '''Creates config dict with current conversation thread ID
+        This tells the backend which conversation this message belongs to'''
     CONFIG = {'configurable': {'thread_id': st.session_state['thread_id']}}
 
      # first add the message to message_history
+    '''Calls chatbot.stream() with stream_mode="messages" for token-by-token streaming
+    Filters only AIMessage chunks (ignores metadata)
+    Yields each assistant token as it arrives
+    st.write_stream() displays the streaming response in real-time
+    ai_message captures the complete assembled response
+    '''
     with st.chat_message("assistant"):
         def ai_only_stream():
             for message_chunk, metadata in chatbot.stream(
@@ -140,5 +164,6 @@ if user_input:
                     yield message_chunk.content
 
         ai_message = st.write_stream(ai_only_stream())
-
+    '''Adds the complete assistant message to session state
+        Ensures it persists and can be reloaded later'''
     st.session_state['message_history'].append({'role': 'assistant', 'content': ai_message})
